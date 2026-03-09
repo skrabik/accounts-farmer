@@ -1,0 +1,17 @@
+services:
+  accounts_farmer:
+    build:
+      context: .
+    container_name: accounts_farmer
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      APP_DATA_DIR: /data
+    volumes:
+      - accounts_farmer_data:/data
+    restart: unless-stopped
+
+volumes:
+  accounts_farmer_data:

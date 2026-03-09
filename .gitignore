@@ -1,0 +1,28 @@
+# Секреты и локальные данные
+.env
+*.env
+!*.env.example
+test_payload.json
+
+# Runtime-данные приложения
+data/
+
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Скриншоты при ошибках
+yandex_login_error.png
+yandex_login_error_*.png
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

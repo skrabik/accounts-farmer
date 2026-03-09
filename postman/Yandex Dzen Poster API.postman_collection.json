@@ -1,0 +1,94 @@
+{
+  "info": {
+    "name": "Yandex Dzen Poster API",
+    "description": "Коллекция для API постинга статей в Dzen. Запуск сервера: `uvicorn api:app --reload --host 0.0.0.0 --port 8000`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Root",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": ["{{baseUrl}}"],
+          "path": [""]
+        },
+        "description": "Проверка работы API"
+      }
+    },
+    {
+      "name": "Post Article",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"account-id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"account-slug\": \"my-dzen-account\",\n  \"login\": \"user@yandex.ru\",\n  \"password\": \"your_password\",\n  \"article_title\": \"Заголовок статьи\",\n  \"article_text\": \"Текст статьи. Можно несколько абзацев.\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/post-article",
+          "host": ["{{baseUrl}}"],
+          "path": ["post-article"]
+        },
+        "description": "Отправить данные аккаунта и статьи. Для одного и того же account-slug / account-id сохраняется отдельный профиль Chrome — при повторных запросах сессия уже залогинена."
+      }
+    },
+    {
+      "name": "Post Article (minimal)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"account-slug\": \"account-1\",\n  \"login\": \"user@yandex.ru\",\n  \"password\": \"your_password\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/post-article",
+          "host": ["{{baseUrl}}"],
+          "path": ["post-article"]
+        },
+        "description": "Минимальный запрос: только логин и пароль + slug для сохранения сессии. Без статьи — только вход в Dzen."
+      }
+    },
+    {
+      "name": "Post Article (stream SSE)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"account-slug\": \"test-account\",\n  \"login\": \"user@yandex.ru\",\n  \"password\": \"your_password\",\n  \"article_title\": \"Кликбейт\",\n  \"article_text\": \"Текст статьи.\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/post-article/stream",
+          "host": ["{{baseUrl}}"],
+          "path": ["post-article", "stream"]
+        },
+        "description": "То же тело, что и Post Article, но ответ стримится (Server-Sent Events): в реальном времени приходят логи, в конце — результат. Удобнее смотреть поток логов через скрипт: python scripts/send_test_request.py --stream"
+      }
+    }
+  ]
+}
