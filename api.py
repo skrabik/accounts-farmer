@@ -6,6 +6,7 @@ Dzen/Яндекс сохраняется между запросами и пов
 
 import logging
 import os
+import threading
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -24,8 +25,35 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-# Не закрывать браузер после запроса (из .env: KEEP_BROWSER_OPEN=true/false)
-KEEP_BROWSER_OPEN = os.getenv("KEEP_BROWSER_OPEN", "false").lower() in ("true", "1", "yes")
+# Храним ссылки на драйверы, которые пользователь просит оставить открытыми.
+_kept_drivers: dict[str, object] = {}
+_kept_drivers_lock = threading.Lock()
+
+
+def should_keep_browser_open() -> bool:
+    """Читает флаг из env на каждый запрос, без необходимости перезапуска сервера."""
+    return os.getenv("KEEP_BROWSER_OPEN", "false").lower() in ("true", "1", "yes")
+
+
+def keep_driver_open(driver, account_key: str) -> None:
+    """Сохраняет ссылку на драйвер, чтобы Python не закрыл его после завершения запроса."""
+    with _kept_drivers_lock:
+        old_driver = _kept_drivers.get(account_key)
+        _kept_drivers[account_key] = driver
+    if old_driver and old_driver is not driver:
+        try:
+            old_driver.quit()
+        except Exception:
+            pass
+
+
+def release_kept_driver(driver) -> None:
+    """Удаляет драйвер из реестра открытых браузеров, если он там был."""
+    with _kept_drivers_lock:
+        for account_key, kept_driver in list(_kept_drivers.items()):
+            if kept_driver is driver:
+                _kept_drivers.pop(account_key, None)
+                break
 
 class ListLogHandler(logging.Handler):
     """Собирает форматированные логи в память для возврата в JSON-ответе."""
@@ -80,6 +108,8 @@ async def _post_article_json_response(payload: AccountPayload):
     """Выполняет запрос и возвращает итог вместе со всеми логами одним JSON-ответом."""
     project_root = os.path.dirname(os.path.abspath(__file__))
     headless = payload.headless
+    keep_browser_open = should_keep_browser_open()
+    account_key = payload.account_slug or payload.account_id or payload.login
 
     if not payload.login or not payload.password:
         raise HTTPException(status_code=400, detail="login и password обязательны")
@@ -104,6 +134,12 @@ async def _post_article_json_response(payload: AccountPayload):
         )
         driver = create_driver(settings)
         log.info("Запуск сессии для аккаунта %s (профиль: %s)", payload.login, settings.chrome_profile_dir)
+        if keep_browser_open:
+            keep_driver_open(driver, account_key)
+            if headless:
+                log.info("KEEP_BROWSER_OPEN=true: драйвер будет сохранён, но headless=true не покажет окно браузера")
+            else:
+                log.info("KEEP_BROWSER_OPEN=true: браузер останется открытым после ответа API")
         ok = run_dzen_session(driver, settings)
         if not ok:
             return {
@@ -132,7 +168,8 @@ async def _post_article_json_response(payload: AccountPayload):
         )
     finally:
         root.removeHandler(handler)
-        if driver and not KEEP_BROWSER_OPEN and close_browser:
+        if driver and not keep_browser_open and close_browser:
+            release_kept_driver(driver)
             try:
                 driver.quit()
             except Exception:
