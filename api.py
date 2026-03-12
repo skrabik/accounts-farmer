@@ -9,7 +9,7 @@ import os
 import threading
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException
 
 load_dotenv()
 from pydantic import BaseModel, Field
@@ -69,7 +69,16 @@ class ListLogHandler(logging.Handler):
         except Exception:
             self.handleError(record)
 
-app = FastAPI(title="Yandex Dzen Poster API", version="0.1.0")
+API_PREFIX = "/accounts-farmer/api"
+
+app = FastAPI(
+    title="Yandex Dzen Poster API",
+    version="0.1.0",
+    docs_url=f"{API_PREFIX}/docs",
+    redoc_url=f"{API_PREFIX}/redoc",
+    openapi_url=f"{API_PREFIX}/openapi.json",
+)
+router = APIRouter(prefix=API_PREFIX)
 
 
 class AccountPayload(BaseModel):
@@ -89,12 +98,12 @@ class AccountPayload(BaseModel):
     model_config = {"populate_by_name": True}
 
 
-@app.get("/")
+@router.get("/")
 async def root():
-    return {"message": "Yandex Dzen Poster API", "docs": "/docs"}
+    return {"message": "Yandex Dzen Poster API", "docs": f"{API_PREFIX}/docs"}
 
 
-@app.post("/post-article")
+@router.post("/post-article")
 async def post_article(payload: AccountPayload):
     """
     Принимает данные аккаунта и статьи, запускает сессию Chrome (логин в Dzen при необходимости),
@@ -176,10 +185,13 @@ async def _post_article_json_response(payload: AccountPayload):
                 pass
 
 
-@app.post("/post-article/stream")
+@router.post("/post-article/stream")
 async def post_article_stream(payload: AccountPayload):
     """
     Совместимость со старым маршрутом: теперь тоже возвращает обычный JSON-ответ
     со всеми логами после завершения сессии.
     """
     return await _post_article_json_response(payload)
+
+
+app.include_router(router)
